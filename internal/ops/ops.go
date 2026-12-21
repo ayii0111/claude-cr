@@ -90,7 +90,7 @@ func ResumeSession(sessionID, projectDir, ccProjectDir string, knownProjectDirs 
 	listPaths := func(paths []string) string {
 		var b strings.Builder
 		for _, p := range paths {
-			fmt.Fprintf(&b, "    \x1b[36m%s\x1b[0m\n", p)
+			fmt.Fprintf(&b, "    \x1b[36m/cd %s\x1b[0m\n", p)
 		}
 		return b.String()
 	}
