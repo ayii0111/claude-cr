@@ -459,8 +459,14 @@ func (m *Model) updateTree(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.cur.dir != nil && m.cur.sess == nil {
 			m.setOpen(m.cur.dir, !m.isOpen(m.lookup(m.cur.dir)))
 		}
-	case "enter":
+	// Enter opens or closes a directory; Shift+Enter shows its actions. Terminals
+	// that cannot report Shift+Enter may send ESC CR for it, read as Alt+Enter.
+	case "enter", "shift+enter", "alt+enter":
 		if m.cur.dir == nil {
+			return m, nil
+		}
+		if m.cur.sess == nil && msg.String() == "enter" {
+			m.setOpen(m.cur.dir, !m.isOpen(m.lookup(m.cur.dir)))
 			return m, nil
 		}
 		if m.cur.sess != nil {

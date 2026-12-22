@@ -50,12 +50,12 @@ Windows：`.\uninstall.ps1; .\install.ps1`。
 ### TUI 互動流程
 
 ```
-tree phase → (Enter) → action phase → (Enter on confirm-required action) → confirm phase
-                                    → (Enter on 重命名) → input phase
-                                    → (Enter on normal action) → 結束 TUI，回傳 Result
+tree phase → (目錄 Shift+Enter / session Enter) → action phase → (Enter on confirm-required action) → confirm phase
+                                                               → (Enter on 重命名) → input phase
+                                                               → (Enter on normal action) → 結束 TUI，回傳 Result
 ```
 
-- **tree phase**：瀏覽 project 目錄與 session 列表，支援滑鼠點選與滾輪
+- **tree phase**：瀏覽 project 目錄與 session 列表，支援滑鼠點選與滾輪；目錄上 `Enter` 為展開／收合，`Shift+Enter`（或 `Alt+Enter`）才進 action phase
 - **action phase**：`←/→` 切換操作，`Esc` 退回 tree
 - **confirm phase**：需二次確認的操作（刪除），最後一個選項永遠是「取消」
 - **input phase**：需文字輸入的操作（重命名）
