@@ -1,10 +1,12 @@
 #!/bin/sh
 # cr 一鍵安裝（macOS / Linux；Windows 請用 install.ps1）
 #   從 repo 內執行（sh install.sh）：以當前原始碼編譯後安裝（需要 Go）
-#   透過 curl | sh 執行：下載 GitHub Release 中對應平台的執行檔後安裝
+#   透過 curl | sh 執行：有 git 和 go 時，拉 main 到暫存目錄編譯安裝後刪除暫存；
+#     沒有或失敗時，改為下載 GitHub Release 的執行檔（可能不是最新）
 # 環境變數 CR_DOWNLOAD_URL：指定執行檔網址，並強制走下載模式
 set -eu
 
+REPO_URL='https://github.com/ayii0111/claude-cr.git'
 RELEASE_URL='https://github.com/ayii0111/claude-cr/releases/latest/download'
 SHARE_DIR="$HOME/.local/share/cr"
 DIST_DEST="$SHARE_DIR/cr"
@@ -43,6 +45,20 @@ build_from_source() {
   version=$(git -C "$1" describe --tags --match 'v*' --always --dirty 2>/dev/null || echo dev)
   (cd "$1" && go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$2" .) \
     || fail '編譯失敗'
+}
+
+# Clones main into a temp dir (removed on exit) and builds it. Returns non-zero when git
+# or go is missing or any step fails, so the caller can fall back to the release.
+build_from_main() {
+  for cmd in git go; do
+    command -v "$cmd" >/dev/null 2>&1 || { echo "· 找不到 ${cmd}，無法從原始碼安裝"; return 1; }
+  done
+  src_dir=$(mktemp -d) || return 1
+  echo '→ 拉取 main 最新原始碼並編譯'
+  GIT_TERMINAL_PROMPT=0 git clone -q --single-branch --branch main "$REPO_URL" "$src_dir/repo" </dev/null \
+    || { echo '! 拉取原始碼失敗' >&2; return 1; }
+  # A subshell, so that fail() only ends the build and not the whole install.
+  (build_from_source "$src_dir/repo" "$1") </dev/null || return 1
 }
 
 release_asset() {
@@ -125,14 +141,19 @@ main() {
 
   mkdir -p "$SHARE_DIR" "$BIN_DIR"
   tmp_file="$DIST_DEST.tmp.$$"
-  trap 'rm -f "$tmp_file"' EXIT
+  src_dir=''
+  trap 'rm -rf "$tmp_file" ${src_dir:+"$src_dir"}' EXIT
 
   if [ -n "$repo_dir" ]; then
     echo '→ 從原始碼編譯'
     build_from_source "$repo_dir" "$tmp_file"
-  else
+  elif [ -n "${CR_DOWNLOAD_URL:-}" ]; then
     echo '→ 下載執行檔'
     download_release "$tmp_file"
+  elif ! build_from_main "$tmp_file"; then
+    echo '→ 改為下載 Release 執行檔'
+    download_release "$tmp_file"
+    echo '! 這是發版版本，可能不是最新'
   fi
 
   chmod 755 "$tmp_file"

@@ -1,9 +1,11 @@
 ﻿# cr 一鍵安裝（Windows PowerShell 5.1 / PowerShell 7）
 #   從 repo 內執行（.\install.ps1）：以當前原始碼編譯後安裝（需要 Go）
-#   透過 irm <url> | iex 執行：下載 GitHub Release 中的 Windows 執行檔後安裝
+#   透過 irm <url> | iex 執行：有 git 和 go 時，拉 main 到暫存目錄編譯安裝後刪除暫存；
+#     沒有或失敗時，改為下載 GitHub Release 的執行檔（可能不是最新）
 # 環境變數 CR_DOWNLOAD_URL：指定執行檔網址，並強制走下載模式
 $ErrorActionPreference = 'Stop'
 
+$RepoUrl = 'https://github.com/ayii0111/claude-cr.git'
 $ReleaseUrl = 'https://github.com/ayii0111/claude-cr/releases/latest/download'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'cr'
 $ExePath = Join-Path $InstallDir 'cr.exe'
@@ -40,6 +42,34 @@ function Build-FromSource($repo, $out) {
     if ($LASTEXITCODE -ne 0) { throw '編譯失敗' }
   } finally {
     Pop-Location
+  }
+}
+
+# Clones main into a temp dir, builds it, then removes the dir. Returns $false when git or
+# go is missing or any step fails, so the caller can fall back to the release.
+function Build-FromMain($out) {
+  foreach ($cmd in 'git', 'go') {
+    if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
+      Write-Host "· 找不到 ${cmd}，無法從原始碼安裝"
+      return $false
+    }
+  }
+  $ErrorActionPreference = 'Continue' # PowerShell 5.1：git / go 寫 stderr 時不要中止，改看 exit code
+  $src = Join-Path ([IO.Path]::GetTempPath()) ('src-' + [guid]::NewGuid().ToString('N'))
+  $oldPrompt = $env:GIT_TERMINAL_PROMPT
+  try {
+    Write-Host '→ 拉取 main 最新原始碼並編譯'
+    $env:GIT_TERMINAL_PROMPT = '0'
+    git clone -q --single-branch --branch main $RepoUrl $src | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw '拉取原始碼失敗' }
+    Build-FromSource $src $out | Out-Host
+    return $true
+  } catch {
+    Write-Host "! $($_.Exception.Message)" -ForegroundColor Yellow
+    return $false
+  } finally {
+    $env:GIT_TERMINAL_PROMPT = $oldPrompt
+    Remove-Item -LiteralPath $src -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
 
@@ -104,9 +134,13 @@ function Install-Cr {
     if ($repo) {
       Write-Host '→ 從原始碼編譯'
       Build-FromSource $repo $tmp
-    } else {
+    } elseif ($env:CR_DOWNLOAD_URL) {
       Write-Host '→ 下載執行檔'
       Get-ReleaseFile $tmp
+    } elseif (-not (Build-FromMain $tmp)) {
+      Write-Host '→ 改為下載 Release 執行檔'
+      Get-ReleaseFile $tmp
+      Write-Host '! 這是發版版本，可能不是最新' -ForegroundColor Yellow
     }
     Move-Item -Force $tmp $ExePath
   } finally {

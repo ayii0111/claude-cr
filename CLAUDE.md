@@ -74,7 +74,7 @@ shell wrapper 攔截 `cr` 指令，在執行後讀取 cwd 暫存檔並 `cd`：
 - `install.ps1` 以同樣標記寫入 `Documents\WindowsPowerShell\profile.ps1` 與 `Documents\PowerShell\profile.ps1`，`uninstall.ps1` 依標記移除
 - 兩個 `.ps1` 檔需保留 UTF-8 BOM，否則 Windows PowerShell 5.1 會把中文讀成亂碼
 
-推送 `v*` tag 時，`.github/workflows/release.yml` 會交叉編譯各平台執行檔（`cr-<os>-<arch>[.exe]`）並建立 GitHub Release，供 `curl | sh` / `irm | iex` 安裝下載。
+推送 `v*` tag 時，`.github/workflows/release.yml` 會交叉編譯各平台執行檔（`cr-<os>-<arch>[.exe]`）並建立 GitHub Release，供 `curl | sh` / `irm | iex` 安裝時退回下載：有 git 和 go 時一律先拉 `main` 到暫存目錄編譯，沒有或失敗才用 Release。
 
 ## 已知問題
 

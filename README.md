@@ -42,7 +42,7 @@
 
 ## 安裝
 
-單一執行檔，不需要另外安裝 Node.js 等執行環境。
+單一執行檔，不需要另外安裝 Node.js 等執行環境。有 git 和 Go 時，會拉 `main` 最新原始碼到暫存目錄編譯，裝完即刪；沒有或失敗時，改為下載最新 Release（可能不是最新）。
 
 **macOS / Linux**
 
@@ -125,7 +125,7 @@ go build -o cr .                  # 編譯
 sh uninstall.sh && sh install.sh  # 以當前原始碼重新安裝（Windows：.\uninstall.ps1; .\install.ps1）
 ```
 
-推送 `v*` tag 會由 GitHub Actions 交叉編譯各平台執行檔並建立 Release，安裝腳本下載的就是最新 Release。
+推送 `v*` tag 會由 GitHub Actions 交叉編譯各平台執行檔並建立 Release，供無法從原始碼編譯的裝置安裝。
 
 舊的 Node/TypeScript 版本保留在 `legacy/ts` 分支（tag `ts-final`）。
 
