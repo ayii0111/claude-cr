@@ -45,6 +45,7 @@ Windows：`.\uninstall.ps1; .\install.ps1`。
 | `internal/ops/claudejson.go` | 「完整清除」：對 `~/.claude.json`（或 `$CLAUDE_CONFIG_DIR/.claude.json`）中路徑編碼後等於該專案 slug 的每個路徑執行 `claude purge <path> -y`，再補刪殘留的專案目錄與條目（從原文切掉條目、其餘位元組不動，原子寫入） |
 | `internal/relocate/relocate.go` | 原路徑不存在時找專案新位置：同名目錄（`fd`，無則逐層走訪）；找不到再比對 session 用過的檔案，判斷是否改名 |
 | `internal/tui/tui.go` | bubbletea v2 model：tree / action / confirm / input / filter 五個 phase、滑鼠、操作 log |
+| `internal/tui/selection.go` | 滑鼠拖曳選取：以畫面字元格為單位反白、取出純文字；`Cmd+C` 以 OSC 52 加系統剪貼簿指令（pbcopy / PowerShell Set-Clipboard / wl-copy、xclip）複製 |
 | `vt_windows.go` | Windows 下開啟 console 的 ANSI 處理（TUI 以外印出的訊息用） |
 
 ### TUI 互動流程
@@ -60,6 +61,7 @@ tree phase → (目錄 Shift+Enter / session Enter) → action phase → (Enter 
 - **confirm phase**：需二次確認的操作（刪除），最後一個選項永遠是「取消」
 - **input phase**：需文字輸入的操作（重命名）
 - **filter phase**：tree 中按 `/` 以關鍵字（空白分隔、需全部符合、不分大小寫）即時篩選；Enter 保留篩選回 tree，Esc 清除。篩選字串在標題列，其下一列是 radio（只能滑鼠點選，無熱鍵）切換比對對象：目錄（預設，不自動展開）／session（符合的目錄自動展開，只列符合的 session）／全部（每個關鍵字符合目錄或 session 名稱任一即可；目錄名稱命中者排前）。自動展開的目錄可手動收合，篩選條件一變就重置
+- 滑鼠拖曳選取：TUI 接管滑鼠，終端機無法原生選取，改由 cr 自己處理。左鍵按下只記起點，放開時沒移動才當點擊（選取列、目錄展開／收合）；拖曳則反白，按 `Cmd+C`（`super+c`，需終端機支援 kitty 鍵盤協定才收得到）複製，其他鍵、滾輪或再點一下會取消選取，`Esc` 只取消選取
 - 使用 alt screen；active 狀態每秒輪詢一次（`pollActive`）
 
 ### 部署路徑

@@ -136,6 +136,12 @@ type Model struct {
 	center        bool
 	width, height int
 	result        *Result
+
+	// Mouse text selection: where the left button went down (nil once released),
+	// the dragged selection, and the screen as last drawn, which it is cut from.
+	press  *point
+	sel    *selection
+	screen []string
 }
 
 func New(dirs []*Dir, activeSet active.Set) *Model {
@@ -366,28 +372,32 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, pollActive()
 	case tea.MouseClickMsg:
-		if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft && m.filtering() && msg.Y == 1 {
-			// The line under the title holds the filter mode radios.
-			for i, z := range m.modeZones {
-				if msg.X >= z[0] && msg.X < z[1] && i != m.mode {
-					m.mode = i
-					m.filterChanged()
-				}
-			}
-		} else if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft {
-			rows := m.rows()
-			// Map the click onto the rows as last drawn. The list starts below the
-			// title (and the radio line while filtering); `...` and the divider are ignored.
-			h := m.headRows()
-			if i := m.top + msg.Y - h; msg.Y >= h && i < m.shownEnd && i < len(rows) {
-				m.cur = rows[i]
-				// Clicking a directory also opens or closes it.
-				if m.cur.sess == nil {
-					m.setOpen(m.cur.dir, !m.isOpen(m.lookup(m.cur.dir)))
-				}
+		// A press only starts a drag; the release decides whether it was a click.
+		if msg.Button == tea.MouseLeft {
+			m.sel = nil
+			m.press = &point{msg.X, msg.Y}
+		}
+	case tea.MouseMotionMsg:
+		if m.press != nil {
+			if p := (point{msg.X, msg.Y}); m.sel != nil || p != *m.press {
+				m.sel = &selection{anchor: *m.press, end: p}
 			}
 		}
+	case tea.MouseReleaseMsg:
+		if m.press != nil {
+			if m.sel == nil {
+				m.click(m.press.x, m.press.y)
+			}
+			m.press = nil
+		}
+	case copiedMsg:
+		if msg.err != nil {
+			m.addLog("系統剪貼簿寫入失敗（%v），僅透過終端機 OSC 52 複製", msg.err)
+		} else {
+			m.addLog("已複製 %d 個字", len([]rune(msg.text)))
+		}
 	case tea.MouseWheelMsg:
+		m.sel = nil // the selection is on screen cells, which scrolling moves
 		if m.phase == phaseTree || m.phase == phaseFilter {
 			m.center = true
 			switch msg.Button {
@@ -406,6 +416,24 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.filterChanged()
 		}
 	case tea.KeyPressMsg:
+		if msg.String() == "super+c" {
+			if m.sel == nil {
+				return m, nil
+			}
+			text := m.sel.text(m.screen)
+			m.sel = nil
+			if text == "" {
+				return m, nil
+			}
+			return m, copySelection(text)
+		}
+		// Any other key drops the selection; Esc does only that.
+		if m.sel != nil {
+			m.sel = nil
+			if msg.String() == "esc" {
+				return m, nil
+			}
+		}
 		m.center = true
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
@@ -422,6 +450,34 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+// click handles a left click at screen cell (x, y): a filter mode radio, or a
+// tree row, which gets the focus and, for a directory, opens or closes.
+func (m *Model) click(x, y int) {
+	if m.phase != phaseTree && m.phase != phaseFilter {
+		return
+	}
+	if m.filtering() && y == 1 {
+		// The line under the title holds the filter mode radios.
+		for i, z := range m.modeZones {
+			if x >= z[0] && x < z[1] && i != m.mode {
+				m.mode = i
+				m.filterChanged()
+			}
+		}
+		return
+	}
+	rows := m.rows()
+	// Map the click onto the rows as last drawn. The list starts below the
+	// title (and the radio line while filtering); `...` and the divider are ignored.
+	h := m.headRows()
+	if i := m.top + y - h; y >= h && i < m.shownEnd && i < len(rows) {
+		m.cur = rows[i]
+		if m.cur.sess == nil {
+			m.setOpen(m.cur.dir, !m.isOpen(m.lookup(m.cur.dir)))
+		}
+	}
 }
 
 func (m *Model) updateTree(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -971,7 +1027,12 @@ func (m *Model) logSection(gap bool) string {
 }
 
 func (m *Model) View() tea.View {
-	v := tea.NewView(m.render())
+	m.screen = strings.Split(m.render(), "\n")
+	lines := m.screen
+	if m.sel != nil {
+		lines = m.sel.highlight(lines)
+	}
+	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	v.WindowTitle = "cr"
