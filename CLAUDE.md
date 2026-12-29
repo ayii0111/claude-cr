@@ -42,7 +42,7 @@ Windows：`.\uninstall.ps1; .\install.ps1`。
 | `internal/session/format.go` | 相對時間、檔案大小格式化 |
 | `internal/active/` | 掃描 active sessions（session ID 與其 cwd 的 slug，後者讓目錄上的刪除類操作在專案有 cc 執行中時被擋下）；`pid_unix.go` / `pid_windows.go` 分平台驗證 PID 存活 |
 | `internal/ops/ops.go` | rename/delete/new/resume session 的實作；resume 以前景子進程執行 `claude -r <session_id>` |
-| `internal/ops/claudejson.go` | 「完整清除」：對 `~/.claude.json`（或 `$CLAUDE_CONFIG_DIR/.claude.json`）中路徑編碼後等於該專案 slug 的每個路徑執行 `claude purge <path> -y`，再補刪殘留的專案目錄與條目（從原文切掉條目、其餘位元組不動，原子寫入） |
+| `internal/ops/claudejson.go` | 「完整清除」：對 `~/.claude.json`（或 `$CLAUDE_CONFIG_DIR/.claude.json`）中路徑編碼後等於該專案 slug 的每個路徑執行 `claude purge <path> -y`（列表上的專案路徑也只在編碼後等於 slug 時才加入，避免比對失敗時退回的 cwd 清到別的專案），再補刪殘留的專案目錄與條目（從原文切掉條目、其餘位元組不動，原子寫入） |
 | `internal/relocate/relocate.go` | 原路徑不存在時找專案新位置：同名目錄（`fd`，無則逐層走訪）；找不到再比對 session 用過的檔案，判斷是否改名 |
 | `internal/tui/tui.go` | bubbletea v2 model：tree / action / confirm / input / filter 五個 phase、滑鼠、操作 log |
 | `internal/tui/selection.go` | 滑鼠拖曳選取：以畫面字元格為單位反白、取出純文字；`Cmd+C` 以 OSC 52 加系統剪貼簿指令（pbcopy / PowerShell Set-Clipboard / wl-copy、xclip）複製 |

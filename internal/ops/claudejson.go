@@ -53,9 +53,14 @@ func claudeJSONProjectPaths(ccProjectDir string) []string {
 // dir: its transcripts and memory, its ~/.claude.json entries, the file-edit history
 // of its sessions and its prompts in ~/.claude/history.jsonl. Whatever purge leaves
 // of the project dir and the config entries is removed afterwards.
+//
+// projectDir is purged only if it encodes to this project dir's slug: when no
+// session's cwd matched the slug, the path shown is just some session's latest cwd,
+// which may be another project, and purging it would wipe that project too.
 func PurgeProject(ccProjectDir, projectDir string) error {
 	paths := claudeJSONProjectPaths(ccProjectDir)
-	if projectDir != "" && !slices.Contains(paths, projectDir) {
+	if projectDir != "" && session.EncodeSlug(projectDir) == filepath.Base(ccProjectDir) &&
+		!slices.Contains(paths, projectDir) {
 		paths = append([]string{projectDir}, paths...)
 	}
 	var errs []error
